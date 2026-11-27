@@ -1,4 +1,4 @@
-"""Scan: αναγνώριση σκακιέρας από εικόνα (screenshot ή διάγραμμα βιβλίου) σε FEN, με το Claude (vision)."""
+"""Scan: αναγνώριση σκακιέρας από εικόνα (screenshot ή διάγραμμα βιβλίου) σε FEN, με μοντέλο vision."""
 import base64
 import json
 import sqlite3
@@ -66,16 +66,18 @@ def ranks_to_fen(ranks: list[str], stm: str) -> str:
 def scan_image(conn: sqlite3.Connection, user: dict, data: bytes, media_type: str) -> dict:
     if media_type not in ("image/png", "image/jpeg", "image/webp", "image/gif"):
         raise ValueError("unsupported_image")
-    resp = llm.create(
-        conn, user, "scan", model=config.LLM_VISION_MODEL, max_tokens=4000,
-        output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
+    b64 = base64.standard_b64encode(data).decode()
+    resp = llm.chat(
+        conn, user, "scan", model=config.LLM_VISION_MODEL, max_tokens=4000, reasoning_effort="medium",
+        response_format={"type": "json_schema", "json_schema": {"name": "board", "strict": True, "schema": SCHEMA}},
         messages=[{"role": "user", "content": [
-            {"type": "image", "source": {"type": "base64", "media_type": media_type,
-                                         "data": base64.standard_b64encode(data).decode()}},
+            {"type": "image_url", "image_url": {"url": f"data:{media_type};base64,{b64}"}},
             {"type": "text", "text": PROMPT},
         ]}],
     )
-    text = llm.text_of(resp)
+    text = llm.text_of(resp["message"])
+    if text.startswith("```"):
+        text = text.strip("`").removeprefix("json").strip()
     parsed = json.loads(text)
     fen = ranks_to_fen(parsed["ranks"], parsed["side_to_move"])
     board = chess.Board(fen)

@@ -145,6 +145,8 @@ def _llm_call(fn):
         raise HTTPException(402, "monthly_limit_reached") from e
     except llm.LLMUnavailable as e:
         raise HTTPException(503, "llm_unavailable") from e
+    except llm.LLMError as e:
+        raise HTTPException(502, "llm_error") from e
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
 

@@ -12,7 +12,7 @@ os.environ["ANALYSIS_NODES"] = "20000"
 os.environ["QUICK_NODES"] = "20000"
 os.environ["STOCKFISH_THREADS"] = "1"
 os.environ["STOCKFISH_HASH_MB"] = "16"
-os.environ["ANTHROPIC_API_KEY"] = ""
+os.environ["OPENROUTER_API_KEY"] = ""
 os.environ["SYNC_INTERVAL_MIN"] = "0"
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 

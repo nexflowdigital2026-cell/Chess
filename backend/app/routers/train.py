@@ -182,6 +182,8 @@ def explain_node(nid: int, user: dict = Depends(current_user), conn: sqlite3.Con
         raise HTTPException(402, "monthly_limit_reached") from e
     except llm.LLMUnavailable as e:
         raise HTTPException(503, "llm_unavailable") from e
+    except llm.LLMError as e:
+        raise HTTPException(502, "llm_error") from e
     conn.execute("UPDATE opening_nodes SET explanation=? WHERE id=?", (res["text"], nid))
     return res
 

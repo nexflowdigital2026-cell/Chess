@@ -41,13 +41,16 @@ QUICK_NODES = _int("QUICK_NODES", 400_000)
 COOKIE_SECURE = _bool("COOKIE_SECURE", False)
 SESSION_DAYS = _int("SESSION_DAYS", 60)
 
-# LLM (Claude μέσω API key)
-ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
-LLM_EXPLAIN_MODEL = os.environ.get("LLM_EXPLAIN_MODEL", "claude-haiku-5-5")
-LLM_COACH_MODEL = os.environ.get("LLM_COACH_MODEL", "claude-sonnet-5-5")
-LLM_VISION_MODEL = os.environ.get("LLM_VISION_MODEL", "claude-sonnet-5-5")
-# Server-side fallback σε περίπτωση άρνησης (refusal) του Sonnet 5.5
-LLM_SERVER_FALLBACKS = _bool("LLM_SERVER_FALLBACKS", True)
+# LLM μέσω OpenRouter (https://openrouter.ai). Ένα key για όλα τα μοντέλα.
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
+OPENROUTER_BASE_URL = os.environ.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+# Claude Haiku 5.5: 55% στα chess puzzles του Epoch AI με $0,10/$0,50 ανά 1M tokens,
+# η καλύτερη επίδοση στο σκάκι στην πιο φθηνή κατηγορία τιμών. Έχει tool calling και vision.
+LLM_EXPLAIN_MODEL = os.environ.get("LLM_EXPLAIN_MODEL", "anthropic/claude-haiku-5.5")
+LLM_COACH_MODEL = os.environ.get("LLM_COACH_MODEL", "anthropic/claude-haiku-5.5")
+LLM_VISION_MODEL = os.environ.get("LLM_VISION_MODEL", "anthropic/claude-haiku-5.5")
+# Προαιρετικό εφεδρικό μοντέλο αν το κύριο δεν είναι διαθέσιμο (π.χ. deepseek/deepseek-v4.1-flash)
+LLM_FALLBACK_MODEL = os.environ.get("LLM_FALLBACK_MODEL", "")
 DEFAULT_MONTHLY_LIMIT_USD = _float("DEFAULT_MONTHLY_LIMIT_USD", 2.0)
 
 # Συγχρονισμός

@@ -89,17 +89,16 @@ def explain(conn: sqlite3.Connection, user: dict, fen: str, move_uci: str, grade
     after.push(move)
     ev_a = cached_eval(conn, eng, after, config.QUICK_NODES)
     prompt = build_prompt(board, move, ev_b, ev_a, grade, lang, played_by)
-    resp = llm.create(
-        conn, user, "explain", model=config.LLM_EXPLAIN_MODEL, max_tokens=2000,
-        system=SYSTEM, output_config={"effort": "low"},
-        messages=[{"role": "user", "content": prompt}],
+    resp = llm.chat(
+        conn, user, "explain", model=config.LLM_EXPLAIN_MODEL, max_tokens=3000, reasoning_effort="low",
+        messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
     )
-    text = llm.text_of(resp)
+    text = llm.text_of(resp["message"])
     if not text:
         raise RuntimeError("empty_explanation")
     conn.execute(
         "INSERT OR REPLACE INTO explanations(fen, move_uci, lang, text, model) VALUES(?,?,?,?,?)",
-        (key, move_uci, lang, text, resp.model),
+        (key, move_uci, lang, text, resp["model"]),
     )
     return {"text": text, "cached": False}
 

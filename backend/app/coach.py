@@ -30,14 +30,14 @@ How you work:
 - Win% numbers are from the point of view of the side mentioned; the student is "you".
 - Answer in the student's language: {lang}."""
 
-TOOLS = [
+_TOOL_DEFS = [
     {
         "name": "get_report",
         "description": "The student's player report over recent analyzed games: overview (results, accuracy by "
                        "phase, grades per game), blunders (per game, heatmap, worst blunders), clock (errors by "
                        "remaining time), tactics (themes in errors, puzzle performance), conversion (winning "
                        "positions converted, losing saved) and openings (score by opening/color, book exit move).",
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "chapter": {"type": "string", "enum": ["all", "overview", "blunders", "clock", "tactics",
@@ -52,7 +52,7 @@ TOOLS = [
         "description": "List the student's games, newest first, with result, opening, accuracy and counts of "
                        "blunders/mistakes. Filters are optional; opening is a case-insensitive substring "
                        "(e.g. 'Sicilian').",
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "opening": {"type": "string"},
@@ -67,7 +67,7 @@ TOOLS = [
         "description": "Details of one analyzed game: headers and every move with its grade, Win% loss, the "
                        "engine's best move and line. Use only_key_moves to get just errors, brilliant/great "
                        "moves and turning points.",
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {"game_id": {"type": "integer"}, "only_key_moves": {"type": "boolean"}},
             "required": ["game_id"],
@@ -77,7 +77,7 @@ TOOLS = [
         "name": "get_mistakes",
         "description": "The student's mistakes and blunders across games, with position (FEN), move played, "
                        "the best move and the tactic theme. Filter by opening substring, game phase or theme.",
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "opening": {"type": "string"},
@@ -91,7 +91,7 @@ TOOLS = [
         "name": "analyze_position",
         "description": "Run Stockfish on a position (FEN). Optionally evaluate a specific move (UCI or SAN). "
                        "Returns the evaluation, Win% for the side to move and the best lines in SAN.",
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {"fen": {"type": "string"}, "move": {"type": "string"}},
             "required": ["fen"],
@@ -101,9 +101,13 @@ TOOLS = [
         "name": "get_training_status",
         "description": "The student's training state: puzzle rating, daily streak, due opening/blunder reviews, "
                        "repertoires and recent deviations from them, Woodpecker sets.",
-        "input_schema": {"type": "object", "properties": {}},
+        "parameters": {"type": "object", "properties": {}},
     },
 ]
+
+
+# Μορφή εργαλείων του Chat Completions (OpenRouter)
+TOOLS = [{"type": "function", "function": t} for t in _TOOL_DEFS]
 
 
 def _game_summary(conn: sqlite3.Connection, g: dict) -> dict:
@@ -261,35 +265,27 @@ def reply(conn: sqlite3.Connection, user: dict, conversation_id: int, text: str,
         messages.append({"role": "user", "content": content})
 
     system = SYSTEM.format(lang=llm.lang_name(user.get("lang") or "el"))
+    messages = [{"role": "system", "content": system}] + messages
     final = ""
     for _ in range(10):
-        resp = llm.create(
-            conn, user, "coach", model=config.LLM_COACH_MODEL, max_tokens=16000,
-            system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-            tools=TOOLS, output_config={"effort": "medium"}, messages=messages,
-        )
-        if resp.stop_reason == "refusal":
-            final = "…"
+        resp = llm.chat(conn, user, "coach", model=config.LLM_COACH_MODEL, max_tokens=16000,
+                        tools=TOOLS, reasoning_effort="medium", messages=messages)
+        msg = resp["message"]
+        calls = msg.get("tool_calls") or []
+        if not calls:
+            final = llm.text_of(msg)
             break
-        if resp.stop_reason == "pause_turn":
-            messages.append({"role": "assistant", "content": resp.content})
-            continue
-        tool_uses = [b for b in resp.content if getattr(b, "type", None) == "tool_use"]
-        if resp.stop_reason != "tool_use" or not tool_uses:
-            final = llm.text_of(resp)
-            break
-        messages.append({"role": "assistant", "content": resp.content})
-        results = []
-        for tu in tool_uses:
+        # Το μήνυμα του βοηθού επιστρέφει όπως ήρθε (μαζί με τα reasoning_details)
+        messages.append({k: v for k, v in msg.items() if v is not None})
+        for tc in calls:
+            fn = tc.get("function") or {}
             try:
-                args = tu.input if isinstance(tu.input, dict) else json.loads(tu.input or "{}")
-                out = run_tool(conn, user, tu.name, args)
-                results.append({"type": "tool_result", "tool_use_id": tu.id, "content": out[:60000]})
+                args = json.loads(fn.get("arguments") or "{}")
+                out = run_tool(conn, user, fn.get("name", ""), args if isinstance(args, dict) else {})
             except Exception as e:  # noqa: BLE001
-                log.exception("tool %s failed", tu.name)
-                results.append({"type": "tool_result", "tool_use_id": tu.id, "content": f"Error: {e}",
-                                "is_error": True})
-        messages.append({"role": "user", "content": results})
+                log.exception("tool %s failed", fn.get("name"))
+                out = f"Error: {e}"
+            messages.append({"role": "tool", "tool_call_id": tc.get("id"), "content": out[:60000]})
     if not final:
         final = "…"
     conn.execute("INSERT INTO coach_messages(conversation_id, user_id, role, text) VALUES(?,?,?,?)",

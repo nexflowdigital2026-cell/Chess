@@ -210,6 +210,8 @@ def send_message(cid: int, body: CoachMessage, user: dict = Depends(current_user
         raise HTTPException(402, "monthly_limit_reached") from e
     except llm.LLMUnavailable as e:
         raise HTTPException(503, "llm_unavailable") from e
+    except llm.LLMError as e:
+        raise HTTPException(502, "llm_error") from e
     return {"role": "assistant", "text": text}
 
 
@@ -227,6 +229,8 @@ async def scan_board(file: UploadFile = File(...), user: dict = Depends(current_
         raise HTTPException(402, "monthly_limit_reached") from e
     except llm.LLMUnavailable as e:
         raise HTTPException(503, "llm_unavailable") from e
+    except llm.LLMError as e:
+        raise HTTPException(502, "llm_error") from e
     except (ValueError, KeyError) as e:
         raise HTTPException(422, "scan_failed") from e
 
