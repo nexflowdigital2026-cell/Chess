@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#1d2128"/>
+  <g fill="#f0d9b5">
+    <rect x="96" y="96" width="80" height="80"/><rect x="256" y="96" width="80" height="80"/>
+    <rect x="176" y="176" width="80" height="80"/><rect x="336" y="176" width="80" height="80"/>
+    <rect x="96" y="256" width="80" height="80"/><rect x="256" y="256" width="80" height="80"/>
+    <rect x="176" y="336" width="80" height="80"/><rect x="336" y="336" width="80" height="80"/>
+  </g>
+  <g fill="#b58863">
+    <rect x="176" y="96" width="80" height="80"/><rect x="336" y="96" width="80" height="80"/>
+    <rect x="96" y="176" width="80" height="80"/><rect x="256" y="176" width="80" height="80"/>
+    <rect x="176" y="256" width="80" height="80"/><rect x="336" y="256" width="80" height="80"/>
+    <rect x="96" y="336" width="80" height="80"/><rect x="256" y="336" width="80" height="80"/>
+  </g>
+  <path d="M232 150c-30 0-52 26-52 56 0 20 10 34 22 44l-34 18c-10 6-16 16-16 28v6h176v-6c0-12-6-22-16-28l-34-18c12-10 22-24 22-44 0-30-22-56-52-56z M168 330h176v30H168z" fill="#26c281" stroke="#1d2128" stroke-width="8" stroke-linejoin="round"/>
+</svg>

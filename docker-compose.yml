@@ -1,0 +1,56 @@
+# Chess Coach: PWA (nginx) + API (FastAPI) + worker (Stockfish), μία βάση SQLite στο ./data
+#
+#   cp .env.example .env    # βάλε το ANTHROPIC_API_KEY
+#   docker compose up -d --build
+#
+# Συνολικά όρια: ~3 GB RAM. Ο worker τρέχει τον Stockfish με 4 threads, μία ανάλυση τη φορά.
+
+x-backend: &backend
+  build:
+    context: ./backend
+    args:
+      STOCKFISH_TAG: ${STOCKFISH_TAG:-sf_19}
+      STOCKFISH_ARCH: ${STOCKFISH_ARCH:-x86-64-avx2}
+  image: chess-coach-backend
+  env_file: .env
+  environment:
+    DATA_DIR: /data
+  volumes:
+    - ./data:/data
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *backend
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    deploy:
+      resources:
+        limits:
+          cpus: "4.0"
+          memory: 2304M
+
+  web:
+    build: ./frontend
+    ports:
+      - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8080}:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
